@@ -1,0 +1,641 @@
+# **DOOM Android Application — Complete Project Flaw Analysis**
+
+
+
+Technical Review
+
+High Complexity
+
+
+
+Your project, **DOOM**, is not just a gallery application. Based on the prompt you gave Google AI Studio, you are trying to build a combination of:
+
+- Smartphone gallery (Samsung, Vivo, Oppo gallery experience)
+- Advanced video player (MX Player / KMPlayer experience)
+- Full file manager
+- Audio player with background playback
+- PDF and document reader
+- Private vault with PIN protection
+- Recently deleted / recycle bin
+- File organization and CRUD operations
+- A universal media and document viewer
+
+The idea is powerful. But your prompt has several architectural, performance, Android permission, and UI/UX flaws.
+
+[Manage Files APK Download for Android - Latest Version](https://images.openai.com/static-rsc-4/fZ7CxvENjoOCEgxotn4ykHlXZvgtMtcPK2TX1RrGbq-S__3Be7eS1lRWcz5kGYM4EDivXb2tJWTdthZO2cR6bofGO368TZktiERoVrQhRbv0U-hWv5njzABIrEmrKxd6Vnpn9f4k6ayTnyKhHMIZNTD4TI1298hR4p3p4gcX3RI?purpose=inline)
+
+[android - Jetpack Compose - Media3 Exoplayer fills controller overlay but not artwork - Stack Overflow](https://images.openai.com/static-rsc-4/fDQl_6--BHmtLCtit2Q0252xVA7G5PAtt4zazRPugDtoctnWBudTQhaee85_y9OGFjCekukngkTFiNuowWJAsHyX4MLAjRi-58UL6vh6SJ0avIJvkZB1eKc4AbvTVPz9kWBquHwwjjNcGkrJtQwSGEQ2__INeXZTKMTpNohKFfI?purpose=inline)
+
+[Amaze File Utilities | اف‌دروید - مخزن کاره‌های نرم‌افزار آزاد اندروید](https://images.openai.com/static-rsc-4/rV4tdZGGe_9SSVpGd5EJQ9jarzrz1IK4_r2HGaiq-rpm4Qte0GC88k2UjNjC7N_rRHjGSXdEmEYBufAzBvUEjYPodEAJ8ED7Lt3xccahwhnsL-ZyfcMhFSJcuJJfLXjV5k5V5oFVsXt0oWlnezTrMiS_7aCeH3W4b5Cbx2MK-dg?purpose=inline)
+
+9
+
+The most important point:
+
+**Your prompt describes what the app should do, but it does not sufficiently define how the app should be engineered to handle all those operations without lag, data loss, or crashes.**
+
+I will analyze the original prompt you supplied, not assume that every feature is already implemented in the APK.
+
+# **1. Critical flaws in the original prompt**
+
+These are the flaws that can cause the greatest damage to the architecture or user experience.
+
+CRITICAL 01
+
+**You demand zero lag without defining performance targets**
+
+Your prompt says:
+
+> "At any place this app should not see a lag, error, mistake in usage."
+
+This is not an achievable engineering specification as written.
+
+Even high-end applications can experience:
+
+- Slow file access from damaged or slow SD cards.
+- Thumbnail generation delays.
+- Large video decoding delays.
+- Memory pressure.
+- Permission failures.
+- Android background process termination.
+
+**Flaw:** Google AI Studio may interpret this as a UI requirement instead of an engineering requirement.
+
+**What should be defined:**
+
+- App launch performance target.
+- Maximum acceptable UI frame delay.
+- Memory budget.
+- Thumbnail loading strategy.
+- Maximum concurrent operations.
+- Error recovery behavior.
+
+Suggested measurable targets:
+
+- No main-thread disk scanning.
+- No blocking thumbnail generation on the UI thread.
+- Maintain approximately 60 FPS on supported devices under normal load.
+- Cancel obsolete background work.
+- Use pagination for large directories.
+
+CRITICAL 02
+
+**Your storage architecture is not defined**
+
+You want to access:
+
+- Internal shared storage.
+- SD cards.
+- USB OTG.
+- All folders.
+- All media.
+- Documents.
+- APKs.
+- Archives.
+- CRUD operations.
+
+But you do not specify which Android storage API should handle each category.
+
+Android has scoped storage restrictions. `MANAGE_EXTERNAL_STORAGE` provides broad access but still has important restrictions.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.android.com\&sz=32)
+
+Android Developers+1
+
+
+
+Your prompt does not distinguish:
+
+- MediaStore access.
+- Storage Access Framework access.
+- Direct file access.
+- App-private storage.
+- Removable storage permissions.
+
+**Potential result:** The app displays files but cannot rename, move, delete, or open some of them.
+
+CRITICAL 03
+
+**You treat all file types as if they can be opened by one universal viewer**
+
+Your prompt says:
+
+> "It might be image video audio or any text file or any type of file."
+
+This is a very dangerous assumption.
+
+Different file categories require different engines.
+
+| File type            | Required viewing engine                        |
+| -------------------- | ---------------------------------------------- |
+| JPG, PNG, WEBP       | Image viewer                                   |
+| MP4, MKV, AVI        | Video player                                   |
+| MP3, FLAC, WAV       | Audio player                                   |
+| PDF                  | PDF renderer                                   |
+| DOCX                 | Document renderer                              |
+| TXT                  | Text viewer                                    |
+| Kotlin, Java, Python | Syntax-aware code viewer                       |
+| ZIP, RAR, 7Z         | Archive handler                                |
+| APK                  | Package information viewer / installer handoff |
+
+An APK is not an ordinary document. A ZIP archive is not ordinary text. A DOCX is not a plain-text file.
+
+**Potential result:** The app opens some file formats but displays errors or crashes for others.
+
+CRITICAL 04
+
+**Your Reels-style viewer conflicts with document scrolling**
+
+You want vertical swipes to navigate between different files.
+
+But:
+
+- PDF documents use vertical scrolling.
+- Text files use vertical scrolling.
+- Images may use vertical gestures for navigation.
+- Videos may use vertical gestures for brightness and volume.
+
+All of these compete for the same touch gestures.
+
+Example:
+
+The user is reading page 5 of a PDF and swipes upward.
+
+Does the app:
+
+1. Scroll to page 6?
+2. Open the next file?
+3. Increase brightness?
+
+Your prompt does not define gesture priority.
+
+**This is a major UX design flaw.**
+
+CRITICAL 05
+
+**You do not define data-loss protection**
+
+Your recently deleted feature says deleted files should remain for 30 days.
+
+But you never define:
+
+- Whether the file is physically moved or only marked deleted.
+- How folders with nested contents are handled.
+- Whether metadata is retained.
+- How restore conflicts are handled.
+- What happens if the storage device is disconnected.
+- What happens when a file is deleted outside DOOM.
+
+The app must not promise a 30-day recovery period if the underlying implementation cannot guarantee it.
+
+**Important:** A recycle bin for arbitrary files across storage devices is much more complex than a normal gallery trash feature.
+
+# **2. Major architectural flaws**
+
+MAJOR 06
+
+**Everything is described as one giant application process**
+
+Your prompt includes:
+
+- Storage scanning.
+- Thumbnail loading.
+- Media playback.
+- File operations.
+- Document rendering.
+- Background playback.
+- Vault encryption.
+- Search.
+- Sorting.
+- Folder management.
+
+But it does not define the architecture.
+
+A proper application needs separated components.
+
+\#chatgpt-mermaid-\_r_c6\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_c6\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_c6\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_c6\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_c6\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_c6\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_c6\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_c6\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_c6\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_c6\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_c6\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_c6\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_c6\_ p{margin:0;}#chatgpt-mermaid-\_r_c6\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_c6\_ .label text,#chatgpt-mermaid-\_r_c6\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .node rect,#chatgpt-mermaid-\_r_c6\_ .node circle,#chatgpt-mermaid-\_r_c6\_ .node ellipse,#chatgpt-mermaid-\_r_c6\_ .node polygon,#chatgpt-mermaid-\_r_c6\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .rough-node .label text,#chatgpt-mermaid-\_r_c6\_ .node .label text,#chatgpt-mermaid-\_r_c6\_ .image-shape .label,#chatgpt-mermaid-\_r_c6\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_c6\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .rough-node .label,#chatgpt-mermaid-\_r_c6\_ .node .label,#chatgpt-mermaid-\_r_c6\_ .image-shape .label,#chatgpt-mermaid-\_r_c6\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_c6\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_c6\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_c6\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_c6\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_c6\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_c6\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_c6\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_c6\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_c6\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_c6\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_c6\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_c6\_ .icon-shape,#chatgpt-mermaid-\_r_c6\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_c6\_ .icon-shape p,#chatgpt-mermaid-\_r_c6\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_c6\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_c6\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_c6\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_c6\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_c6\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_c6\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_c6\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_c6\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_c6\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_c6\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_c6\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_c6\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_c6\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_c6\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_c6\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_c6\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .node rect,#chatgpt-mermaid-\_r_c6\_ .node circle,#chatgpt-mermaid-\_r_c6\_ .node ellipse,#chatgpt-mermaid-\_r_c6\_ .node polygon,#chatgpt-mermaid-\_r_c6\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_c6\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_c6\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_c6\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_c6\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_c6\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}DOOM UI LayerViewModels / UI StateRepository LayerStorage EngineLocal DatabaseThumbnail EngineMedia Playback EngineDocument EngineEncrypted VaultFile Operations EngineBackground Scanner
+
+This is an example of a more suitable separation, not an assertion about what Google AI Studio already built.
+
+MAJOR 07
+
+**Automatic detection of every new file is underspecified**
+
+Your prompt says the app should automatically detect new files.
+
+But there is no definition of:
+
+- File system observation.
+- MediaStore change observation.
+- Periodic reconciliation.
+- Handling missed changes.
+- Handling duplicate scan results.
+
+The refresh button is not a substitute for a synchronization architecture.
+
+**Better approach:** Incremental updates where possible, combined with a background reconciliation scan and manual refresh.
+
+MAJOR 08
+
+**The folder sorting system is ambiguous**
+
+You describe folders such as:
+
+- `1_arun`
+- `1.1_Sanjay`
+- `1.12_Dinesh`
+- `2.0_Ganesh`
+- `2.1_Asash`
+
+You want numerical ordering.
+
+However, you don't define the sorting algorithm.
+
+Lexicographical sorting may produce the wrong order:
+
+`1.1, 1.12, 1.2`
+
+Natural numerical sorting should instead produce:
+
+`1.1, 1.2, 1.12`
+
+You also need to define what happens to folders that have no numeric prefix.
+
+**Flaw:** The prompt describes the appearance of sorting but not its actual rules.
+
+MAJOR 09
+
+**The custom folder ordering system has no persistence rules**
+
+Your grid mode has up/down arrows. Your list mode supports drag-and-drop.
+
+But you don't define:
+
+- Whether the order is saved permanently.
+- Whether it applies only to local folders.
+- Whether order is preserved after app restart.
+- What happens when a new folder is discovered.
+- Whether custom ordering is per storage device.
+- Whether grid and list modes share the same order.
+
+The custom order should be stored as application metadata, not by renaming actual folders.
+
+MAJOR 10
+
+**Your file count requirements are too vague**
+
+You want the number of files and folders shown at the top.
+
+But what does the count mean?
+
+- Direct children only?
+- Recursive folder contents?
+- Hidden files?
+- Unsupported file types?
+- Files inside archives?
+- Files inside the vault?
+- Files on disconnected SD cards?
+
+Recursive counting of a huge directory tree could create unnecessary load.
+
+**Recommended rule:** Define separate counts for visible items, direct child files, direct child folders, and optionally recursive totals.
+
+# **3. UI/UX flaws**
+
+[Medeo: AI Video Generator | Chat with AI to Create Videos](https://images.openai.com/static-rsc-4/mgWaMj5IswFJXz4VdFqnI__T1U3eJ8DQx_K5XZHYEtLrDQ4RPdvHRC_sMKbcPccszk2xSP5fHNKUE7K8qjjkKTXfOkvLktjQie8wm6wdrabKeO4oWq3Ry0grLqOnhjp8QFDxfSUIgC6uTZWcXeI3fUCXAXoI_dWsgaXRjYa9M9k?purpose=inline)
+
+[갤럭시의 갤러리 앱에서 비디오 플레이어로 동영상 재생 방법](https://images.openai.com/static-rsc-4/-dd1RlBgMfUx0vU6r7rXcu2aQp7HSGlnimItscoc3vRHJdk2Vr8dd96QVqxwQLQIkJU7Th6skd82J03eTgHLLzKSKnrIRFrYHrmsqPxGXfkHzyTtGl70hyUlx2FSIbdDQh380nmg4tjTZcuIkUIM0Y281kFmmb0aQpV5wvz_IE8?purpose=inline)
+
+[MaterialFiles Material Design file manager for @codeKK AndroidOpen Source Website](https://images.openai.com/static-rsc-4/FI1LWMzlf2KtwqNHEidprVqQo3x_QYOQAAI725T0F1K5LakAHHxfuQinaF8RBlNvi-br1FbCYks56zHT0yDynIk9AOo3OTRaqkSkB8MJ_C3ura9Wl82zajYaMTTCJowP039r4GqDeg-qsVAN4ivnA_7ojSDa9Mp0q0pMq11ukO4?purpose=inline)
+
+14
+
+UX 11
+
+**Your homepage has too many competing controls**
+
+Your upper top zone contains:
+
+- File and folder counts.
+- Grid/list/file manager toggle.
+- Refresh.
+- Search.
+- Settings.
+
+Then another zone contains six categories:
+
+- All list.
+- Recent files.
+- Favourites.
+- Continue watching.
+- Playlist.
+- Protected.
+
+Then grid mode contains primary folders, local folders, custom sorting, and recently deleted.
+
+In list mode, you add another horizontal folder badge strip.
+
+**Problem:** On smaller phones, the controls could consume a significant portion of the available vertical space.
+
+The solution is not necessarily to remove features. It is to define responsive behavior, compact layouts, and how controls adapt to landscape orientation and different screen sizes.
+
+UX 12
+
+**The file manager and gallery navigation models are inconsistent**
+
+Grid mode:
+
+\- Folder tiles.
+
+List mode:
+
+- Folder badges.
+- Files displayed below.
+
+File manager:
+
+\- A different navigation model entirely.
+
+You also state that the home page has no navigation bar.
+
+But there is no clear definition of:
+
+- Back navigation.
+- Breadcrumb navigation.
+- Current folder path.
+- Navigation history.
+- Search result navigation.
+- Storage switching.
+
+A full file manager requires a clear navigation hierarchy.
+
+UX 13
+
+**The file viewer's floating controls have inconsistent visibility requirements**
+
+You want the floating bar to disappear after four seconds.
+
+However, the user may be:
+
+- Reading metadata.
+- Searching for a word in a document.
+- Selecting a favourite.
+- Trying to delete a file.
+- Adjusting playback settings.
+
+The bar should not disappear while a user is interacting with it.
+
+A better rule is to hide controls only after inactivity, and keep them visible while menus, dialogs, or active interactions are open.
+
+UX 14
+
+**Your volume and brightness gestures may interfere with normal interaction**
+
+You want invisible sliders on the left and right sides.
+
+But you do not define:
+
+- Gesture detection zones.
+- Gesture sensitivity.
+- Minimum touch width.
+- How to prevent accidental changes.
+- Whether system brightness is changed or only player brightness.
+- How gestures behave when the video is paused.
+- How gestures work in portrait versus landscape.
+
+Invisible controls are especially difficult for new users to discover.
+
+UX 15
+
+**The recently deleted folder can confuse users**
+
+You place it at the bottom of grid mode and as the last badge in list mode.
+
+But you do not define:
+
+- Restore button.
+- Restore all.
+- Empty recycle bin.
+- Permanently delete selected files.
+- Remaining days indicator.
+- Storage size consumed by deleted files.
+- Confirmation dialogs.
+
+A recycle bin is a complete feature of its own, not just another folder.
+
+# **4. Features that are missing from your specification**
+
+These are features that your application will need but that your original prompt either doesn't mention or doesn't fully specify.
+
+| Feature           | Missing requirement                                |
+| ----------------- | -------------------------------------------------- |
+| Storage scanning  | Scan cancellation, incremental updates             |
+| Search            | Search by name, type, date, size, content          |
+| Sorting           | Name, date, size, type, natural order              |
+| Multi-selection   | Select all, deselect, selection count              |
+| File operations   | Progress, cancel, retry, conflict handling         |
+| Thumbnail system  | Cache, invalidation, memory management             |
+| Video playback    | Codec fallback, audio focus, subtitle handling     |
+| Audio playback    | Queue, audio focus, interruption handling          |
+| PDF reader        | Page navigation, zoom, memory control              |
+| Document reader   | Format support and rendering limitations           |
+| Vault             | Encryption, secure key management, recovery policy |
+| External storage  | Mount/unmount lifecycle                            |
+| OTG               | Permission and disconnected-device handling        |
+| Playlist          | Persistent queue and playlist storage              |
+| Favourites        | Persistent metadata                                |
+| Continue watching | Position tracking and resume behavior              |
+| App settings      | Persistence, migration, reset defaults             |
+| Accessibility     | TalkBack, touch target sizes, contrast             |
+| Error handling    | Error messages, recovery, logging                  |
+| Testing           | Unit tests, integration tests, device tests        |
+
+The missing items don't necessarily mean the AI failed to implement them. They mean the original prompt does not explicitly demand or define them.
+
+# **5. Actual APK analysis — important discovery**
+
+P0 — Critical architectural regression
+
+You also uploaded `app-debug.apk`. I inspected its contents statically, including its bundled JavaScript, Capacitor configuration, plugin registry, and the audit report embedded inside the APK.
+
+This gives us a more concrete picture than reviewing the prompt alone.
+
+**The APK's architecture**
+
+**Original NovaMedia**
+
+Native Kotlin
+
+Jetpack Compose
+
+Room database
+
+MediaStore
+
+Media3 / ExoPlayer
+
+**DOOM APK**
+
+React / JavaScript
+
+Capacitor WebView
+
+IndexedDB
+
+Browser media APIs
+
+Empty plugin registry
+
+This is based on static APK inspection. I have not run the app on a phone or verified runtime behavior.
+
+## **The most serious issues found in the APK**
+
+| Priority | Actual finding                                                                         |
+| -------- | -------------------------------------------------------------------------------------- |
+| P0       | No native Android MediaStore scanner is demonstrated                                   |
+| P0       | Vault implementation uses metadata flags rather than demonstrated media encryption     |
+| P0       | Recently Deleted is based on IndexedDB metadata, not proven Android file trash         |
+| P1       | Rename and move operations may only change virtual metadata                            |
+| P1       | Background playback uses browser APIs rather than a demonstrated native Media3 service |
+| P1       | APK declares INTERNET and contains Google Drive/Firebase-related functionality         |
+| P1       | Sharing may send filenames rather than the original files                              |
+| P1       | Imported media blobs are duplicated into IndexedDB                                     |
+| P2       | Android hardware Back navigation is not demonstrated to work correctly                 |
+
+The APK's embedded technical audit also indicates that the original NovaMedia application contained many native features that DOOM's current APK does not demonstrate.
+
+For example, NovaMedia had native MediaStore scanning, Room/Datastore indicators, and a Media3 playback service. The new DOOM APK's plugin registry is empty.
+
+This is a significant issue because your original objective was to replace native phone gallery and media-player functionality.
+
+**DOOM appears to have gained UI and feature breadth while losing important native Android integration.**
+
+The audit findings above are from the uploaded APK's static analysis, not live runtime testing.
+
+## **An important discrepancy with your uploaded AndroidManifest.xml**
+
+Your separate uploaded `AndroidManifest.xml` declares:
+
+- `READ_MEDIA_IMAGES`
+- `READ_MEDIA_VIDEO`
+- `READ_MEDIA_AUDIO`
+- `MANAGE_EXTERNAL_STORAGE`
+- Foreground playback service permissions
+- A service named `EdithPlaybackService`
+- Picture-in-Picture support
+
+However, the APK's own manifest analysis indicates those native media permissions and playback service declarations are missing from the inspected APK.
+
+This suggests that the separate manifest may be a different version or intended corrective manifest. I would not assume that those permissions are actually present in the installed APK until the APK is rebuilt and verified.
+
+Also, declaring a permission in the manifest alone does not implement scanning, playback, or storage operations.
+
+# **6. What I would change in your project development strategy**
+
+The biggest flaw in your approach is trying to build all these features simultaneously.
+
+I recommend splitting DOOM into six development stages.
+
+1. **Stage 1 — Native storage foundation**
+
+   Highest priority
+   - Internal storage scanning
+   - Real gallery albums
+   - MediaStore integration
+   - Folder browsing
+   - Permissions
+   - SD card and OTG support
+   - Database and file metadata
+2. **Stage 2 — Core gallery and file manager**
+   - Grid/list modes
+   - Folder ordering
+   - Search
+   - Sorting
+   - Multi-selection
+   - Real copy, move, rename, delete
+   - Thumbnail cache
+3. **Stage 3 — Media playback**
+   - Image viewer
+   - Video player
+   - Audio player
+   - Background playback
+   - Lock-screen controls
+   - Media3 service
+   - PiP
+4. **Stage 4 — Documents**
+   - PDF viewer
+   - DOCX / DOC support
+   - Text viewer
+   - Code viewer
+   - Document search and highlighting
+5. **Stage 5 — Security and advanced features**
+   - Actual encrypted vault
+   - 30-day recycle bin
+   - Favorites
+   - Playlists
+   - Continue watching
+   - Duplicate detection
+   - Storage overview
+6. **Stage 6 — UI polish and testing**
+   - Cyberpunk UI
+   - Gesture controls
+   - Animations
+   - Responsive layouts
+   - Memory optimization
+   - Battery optimization
+   - Physical-device testing
+
+# **7. My final technical recommendation**
+
+Recommended direction
+
+For DOOM, I would choose one of these two architectures:
+
+| Architecture                              | My assessment                                        |
+| ----------------------------------------- | ---------------------------------------------------- |
+| React + Capacitor + custom Kotlin plugins | Possible, but requires serious native engineering    |
+| Kotlin + Jetpack Compose + Media3 + Room  | Stronger fit for a full Android gallery/file manager |
+
+Because your project needs extensive access to Android storage, background playback, lock-screen integration, and real file CRUD, I lean toward native Kotlin + Jetpack Compose.
+
+If you retain React/Capacitor, the native bridge must be implemented properly. A WebView alone is not enough to deliver the complete feature set you described.
+
+Android's official documentation also supports using native storage APIs and Media3 for these purposes.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.android.com\&sz=32)
+
+Android Developers+3
+
+
+
+## **Overall assessment**
+
+**Original project idea**
+
+Strong
+
+Your feature concept is ambitious and has a clear purpose.
+
+**Original AI Studio prompt**
+
+Needs redesign
+
+It is detailed about UI but weak about architecture, storage correctness, security, and performance.
+
+**Current APK architecture**
+
+Major concern
+
+Static analysis shows important regressions compared with the original NovaMedia APK.
+
+**Project feasibility**
+
+Feasible
+
+The application can be built, but it needs staged implementation and real Android engineering rather than one-shot AI generation.
+
+My strongest advice is: **Do not ask Google AI Studio to add more features to the current APK until its native storage and playback architecture has been corrected.**
+
+Otherwise, you may end up with a beautiful application containing many buttons that do not reliably perform the actual Android operations you expect.
+
+The next logical step is to create a complete feature-by-feature audit of the current DOOM APK against your original prompt and the original NovaMedia APK, marking every feature as implemented, partially implemented, missing, or falsely implemented.

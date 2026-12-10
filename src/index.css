@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .darkblue, .darkblue *));
+
+@layer base {
+  :root {
+    --font-display: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+    /* Light Theme */
+    --bg-canvas: #f6f8fb;
+    --bg-surface: #ffffff;
+    --bg-elevated: #eaeff5;
+    --border-subtle: rgba(15, 23, 42, 0.09);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-primary: #2563eb;
+    --accent-contrast: #ffffff;
+    --toggle-off: #cbd5e1;
+    --toggle-on: #16a34a;
+  }
+
+  /* True AMOLED Dark Theme — noticeably deeper black and distinct from Dark Blue */
+  .dark {
+    --bg-canvas: #000000;
+    --bg-surface: #0a0a0c;
+    --bg-elevated: #141418;
+    --border-subtle: rgba(255, 255, 255, 0.09);
+    --text-primary: #fafafa;
+    --text-secondary: #d4d4d8;
+    --text-muted: #71717a;
+    --accent-primary: #f59e0b;
+    --accent-contrast: #09090b;
+    --toggle-off: #27272a;
+    --toggle-on: #f59e0b;
+  }
+
+  /* Rich Midnight Sapphire Dark Blue Theme — clearly blue */
+  .darkblue {
+    --bg-canvas: #06142e;
+    --bg-surface: #0b2046;
+    --bg-elevated: #122d5e;
+    --border-subtle: rgba(125, 211, 252, 0.18);
+    --text-primary: #f0f7ff;
+    --text-secondary: #bfdbfe;
+    --text-muted: #7dd3fc;
+    --accent-primary: #38bdf8;
+    --accent-contrast: #06142e;
+    --toggle-off: #1e3a6d;
+    --toggle-on: #38bdf8;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+input[type='range'].edith-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range'].edith-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+}
+input[type='range'].edith-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  margin-top: -4px;
+}

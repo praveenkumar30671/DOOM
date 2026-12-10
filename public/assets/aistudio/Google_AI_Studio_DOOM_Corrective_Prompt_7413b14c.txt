@@ -1,0 +1,315 @@
+MASTER CORRECTIVE DEVELOPMENT PROMPT FOR GOOGLE AI STUDIO
+=========================================================
+
+ROLE
+----
+Act as a principal Android engineer, senior Android media-app architect, senior Kotlin/Capacitor engineer, security engineer, QA lead and expert mobile UX designer with 10+ years of experience shipping production Android gallery, photo, video and music applications.
+
+You are improving my EXISTING DOOM Android application. Do not create a superficial new demo. Do not merely add UI buttons. Do not remove existing working features. You must inspect the existing source project before changing it, understand the current architecture, identify the real implementation behind every feature, and then improve it in small safe stages.
+
+PRODUCT GOAL
+------------
+Build a polished, fast, beautiful, privacy-first, fully OFFLINE Android Gallery + Media Player + Local File Hub. It must feel like a premium modern Android application, with excellent visual design, smooth interactions, intuitive navigation, accessibility, strong performance and dependable native Android behaviour.
+
+The product must preserve all important features from the original NovaMedia application AND retain useful extra features already added in DOOM. More features must never come at the cost of broken core gallery behaviour.
+
+NON-NEGOTIABLE RULES
+--------------------
+1. Do not remove or silently downgrade any existing working feature.
+2. Do not replace real functionality with mock data, sample cards, fake success messages or UI-only toggles.
+3. Do not claim a file was renamed, moved, deleted, restored, shared, hidden or encrypted unless the actual underlying file operation succeeded.
+4. Do not treat a database boolean such as isVaulted/isTrashed as proof of file encryption or real Android trash.
+5. All core features must work without internet after installation.
+6. Remove Google Drive, Firebase authentication, cloud sync, cloud upload/download, online APIs, telemetry and remote dependencies from the offline product. Remove INTERNET permission if no remaining feature genuinely requires it.
+7. Do not add remote AI APIs. Optional AI capabilities must run on-device using bundled/local models and must never be required for core gallery operation.
+8. Preserve the current DOOM design language where it is good, but improve usability and consistency. Do not blindly copy NovaMedia's appearance.
+9. Do not rewrite the entire project in one risky operation. First audit, then propose architecture, then implement in stages with tests and a changelog.
+10. Do not invent unavailable native plugin APIs. If native functionality is required, implement and register the actual Kotlin plugin/service and its manifest declarations.
+11. Keep the app usable on supported Android versions and handle permission differences correctly.
+12. Never delete user media as part of migration, cache clearing, testing, duplicate detection or database repair.
+
+PHASE 0 — AUDIT BEFORE CODING
+-----------------------------
+Inspect the complete current Android Studio project, not just the APK. Identify:
+- Android application structure, Gradle configuration, package ID, min/target SDK.
+- Capacitor/WebView and React architecture, if still used.
+- Every native Capacitor plugin and whether it is truly registered.
+- All screens, routes, modal sheets, overlays and navigation state.
+- Every media import, scan, storage, playback, trash, vault, sharing and file-management function.
+- IndexedDB/Room/DataStore schemas and migrations.
+- All external dependencies, Firebase/Google APIs, internet requests, remote assets and permissions.
+- Every visible control and the actual function it calls.
+
+Create a feature inventory with columns: Feature, current UI, actual implementation, native/web dependency, works offline?, works on physical Android?, missing/incorrect behaviour, severity, proposed fix. Do not mark a feature complete merely because its label or button exists.
+
+PHASE 1 — ARCHITECTURE: NATIVE ANDROID MEDIA FOUNDATION
+------------------------------------------------------
+The current APK is a Capacitor WebView application. It uses browser file input/directory APIs and IndexedDB. Its plugin registry was empty in the inspected APK. This is not enough for a complete Android gallery.
+
+Preferred if retaining React/Capacitor:
+- Keep React as presentation only if beneficial.
+- Implement actual custom Kotlin Capacitor plugins for Android MediaStore, SAF, media file operations, Android share intents, playback service, notification controls, PiP and permission handling.
+- Register the plugins correctly and verify them on a physical device.
+- Use Room/native database as the authoritative local media catalogue and settings store.
+- Use MediaStore content:// URIs and persisted SAF URIs for original device files.
+- Use app-private files only for explicit copies, thumbnails/cache and encrypted vault storage.
+- Do not store every original large media file in IndexedDB by default.
+
+If this architecture cannot be implemented reliably in Capacitor, explain the trade-offs and propose a controlled migration to native Kotlin + Jetpack Compose. Do not pretend the WebView can access every Android feature without a native bridge.
+
+PHASE 2 — REAL DEVICE GALLERY SCANNING
+-------------------------------------
+Implement a reliable local media scanner using Android MediaStore and ContentResolver.
+
+Requirements:
+- Scan actual images, videos and audio files from the device.
+- Build real albums/folders from MediaStore bucket/folder information.
+- Include Camera/DCIM, Screenshots, Downloads, screen recordings and other accessible folders.
+- Support SAF-selected folders and persist read/write URI grants where granted.
+- Handle Android 13+ READ_MEDIA_IMAGES, READ_MEDIA_VIDEO and READ_MEDIA_AUDIO.
+- Handle Android 14+ selected-photo/video access and partial permission state.
+- Handle Android 8–12 permission behaviour.
+- Show a useful explanation if permission is denied or partially granted.
+- Do not show an empty library as if there are no files when permission is actually missing.
+- Scan in the background without blocking the UI; support incremental updates and refresh after new camera photos/downloads/deletes.
+- Avoid duplicate database entries; handle changed paths, moved items, missing URIs and revoked permissions.
+- Keep stable IDs and preserve favorites/playlists/history when possible.
+- Add manual rescan and scan progress.
+- Never require internet for scanning.
+
+PHASE 3 — COMPLETE MODERN GALLERY UX
+------------------------------------
+Create a premium, highly usable gallery with:
+
+A. Home / Library
+- Clear tabs or sections for Photos, Videos, Albums/Folders, Audio, Favorites, Recent, Continue Watching and Playlists.
+- All Media timeline grouped by day/month/year.
+- Configurable newest/oldest/name/size/duration sorting.
+- Filters by media type, folder, favorite and date.
+- Adaptive grid columns and compact/comfortable layout.
+- Fast thumbnail loading, caching and smooth scrolling.
+- Clear empty, loading, permission-denied and error states.
+- Show counts and album cover thumbnails.
+
+B. Image viewer
+- Full-screen immersive viewer.
+- Pinch-to-zoom, double-tap zoom, pan and swipe next/previous.
+- Correct orientation handling.
+- Rotate image where supported; do not modify original without confirmation.
+- Image details: filename, type/MIME, dimensions, size, date added/modified, date taken and EXIF metadata where available.
+- Slideshow with adjustable interval.
+- Share actual image file, not just its filename.
+- Set as wallpaper using Android system intent where supported.
+- Support common formats including JPEG, PNG, GIF, WebP, HEIC/HEIF and RAW where decoder support is available. Clearly handle unsupported formats.
+- Do not pretend crop/edit is implemented unless there is a real image editor.
+
+C. Video viewer
+- Play/pause, seek, duration, next/previous, playback speed, aspect ratio, rotation and fullscreen.
+- Resume from last position and preserve playback queue.
+- Subtitle selection and external subtitle support where supported.
+- Audio track selection where supported.
+- Picture-in-Picture using Android native PiP.
+- Optional gesture controls for brightness, volume and seeking with conflict protection.
+- Optional lock controls and auto-next.
+- Proper orientation and system bar behaviour.
+
+D. Audio player
+- Read artist, album, title, duration, embedded metadata and album art.
+- Queue, playlists, next/previous, shuffle, repeat modes and seek.
+- Background playback through AndroidX Media3 ExoPlayer + MediaSessionService.
+- Foreground media notification with play/pause/next/previous controls.
+- Lock-screen and Bluetooth/headset controls.
+- Handle audio focus, phone calls/interruption, headphone unplug/becoming noisy and service recreation.
+- Playback speed, equalizer presets/custom bands and sleep timer.
+- Save/restore playback position and queue.
+- Support audio-only background playback reliably after screen-off.
+
+E. Search and organization
+- Unified local search across filename, folder, artist, album and supported document/code metadata.
+- Recent searches and useful filters.
+- Favorites and custom playlists.
+- Custom folder grouping and ordering.
+- Hide from DOOM as a clearly app-specific operation. Create .nomedia only when a writable SAF folder is available and user confirms.
+- Duplicate detection using streaming content hashes; show duplicate groups and ask before deletion.
+- Storage overview by image/video/audio/document/cache.
+
+PHASE 4 — REAL FILE OPERATIONS
+------------------------------
+All actions must affect the correct underlying file or clearly say that the operation is only an app-library organization action.
+
+- Rename: use MediaStore/SAF write APIs and user consent as required.
+- Move/copy: use actual Android/SAF file operations; preserve URI and metadata correctly.
+- Share: use ACTION_SEND/ACTION_SEND_MULTIPLE with content:// URIs and temporary URI permissions. Share the actual selected files.
+- Delete/trash: use MediaStore user-consent APIs where available (including createTrashRequest/createDeleteRequest on supported Android versions) and SAF operations where applicable.
+- Restore: restore the real file and refresh the library.
+- If only an app-private imported copy is available, label it honestly as an app-managed copy.
+- Handle denied permission, unavailable source, read-only SAF folder, duplicate filename and partial batch failures.
+- Use transactions/rollback or clear per-item result reporting for batch operations.
+
+PHASE 5 — SECURE PROTECTED VAULT
+--------------------------------
+The current DOOM implementation marks records isVaulted:true and calculates a salted SHA-256 PIN hash. That is not sufficient to claim encrypted storage.
+
+Implement a real encrypted vault:
+- Encrypt actual media bytes using a secure authenticated encryption design such as AES-GCM.
+- Generate cryptographically random keys/nonces.
+- Protect key material with Android Keystore.
+- Design PIN unlock with secure key derivation, rate limiting, progressive delay/lockout and secure failure handling.
+- Do not store plaintext vault media in the normal media cache or IndexedDB.
+- Remove temporary plaintext files safely.
+- Ensure vault files are excluded from Android backup/cloud backup.
+- Lock automatically when app backgrounds according to setting and always require unlock after process restart.
+- Test wrong PIN, repeated attempts, force-stop, reboot, backup/restore, export attempts and corrupted encrypted file.
+- Do not claim encryption until verified by inspecting stored bytes and testing access outside the app.
+
+PHASE 6 — REAL RECENTLY DELETED
+-------------------------------
+- Preserve the useful 30-day trash experience.
+- Clearly show expiry date/countdown.
+- Restore actual original file when possible.
+- Permanently delete only after clear confirmation and the correct Android consent flow.
+- Handle expired entries, missing files and partial batch failures.
+- Never remove the source file just because a metadata flag changed.
+- If this is an app-private recycle bin, disclose it accurately and store the copied content safely.
+
+PHASE 7 — PRESERVE ALL ORIGINAL NOVAMEDIA SETTINGS
+--------------------------------------------------
+Do not forget the small settings. Preserve and implement the following where relevant:
+- Theme mode and accent colour.
+- Startup page.
+- Home layout mode and grid columns.
+- Album preview style.
+- Thumbnail quality.
+- Compact grid cards.
+- Show filenames and video indicators.
+- Show/hide Continue Watching, Favorites, Playlists, Recent and Recently Played sections.
+- Auto scan on media changes.
+- Default sort and folder sort.
+- Default video aspect ratio, playback speed and repeat mode.
+- Audio playback speed and audio repeat mode.
+- Shuffle.
+- Resume behaviour.
+- Auto-play next video.
+- Background audio behaviour.
+- Playback orientation and immersive mode.
+- Picture-in-Picture.
+- Player scroll direction and vertical/horizontal media navigation.
+- Brightness and volume gestures.
+- Gesture sensitivity, conflict guard and gesture hints.
+- Headphone-disconnect behaviour.
+- Continue video audio while locked (with clear explanation and correct native implementation).
+- Animations/reduced motion.
+- Show hidden folders.
+
+PHASE 8 — KEEP THE GOOD DOOM ADDITIONS
+--------------------------------------
+Retain and improve:
+- PDF/DOCX/DOC/TXT/MD/LOG/CSV/TSV document viewer.
+- Code viewer with syntax highlighting and line numbers.
+- Duplicate detection.
+- Bookmarks in media playback.
+- Storage overview.
+- 5-band equalizer and presets.
+- App lock.
+- Continue Watching.
+- Vertical Reels and horizontal swipe mode.
+- 30-day Recently Deleted.
+- Hidden folders and custom folder ordering.
+
+These features must be genuinely local and must not depend on Google Drive/Firebase. Remove Drive-specific UI and code in offline edition.
+
+PHASE 9 — NAVIGATION: ZERO CONFUSION
+-----------------------------------
+Design one predictable navigation model and connect it to Android system Back/predictive Back.
+
+Back priority:
+1. Close the topmost dialog, popup or bottom sheet.
+2. Exit multi-select/action mode.
+3. Close details/metadata sheet.
+4. Close image/video viewer or return to its previous list.
+5. Minimize/close player according to explicit player behaviour; never silently destroy queue/position.
+6. Return from folder/search/detail to exact previous screen, query, filter and scroll position.
+7. Switch from nested tab content back to the tab root.
+8. Exit app only at root, with a deliberate double-back or confirmation policy if appropriate.
+
+Must test:
+- Home -> folder -> image -> details -> Back -> folder -> Home.
+- Home -> video -> mini-player -> another tab -> reopen player.
+- Search -> result -> Back restores query/filter/scroll.
+- Multi-select -> action -> Back exits selection mode first.
+- Trash -> preview -> restore -> return to same list.
+- Vault -> unlock -> view -> background -> relaunch -> locked state.
+- Settings -> nested setting -> Back one level at a time.
+- Android system Back and predictive Back.
+- External ACTION_VIEW/ACTION_SEND entry and return to caller.
+- Device rotation, split screen, keyboard and process recreation.
+
+Preserve scroll position, selected tab, search query, playback queue and current playback position when appropriate. Avoid duplicated screens, navigation loops, blank pages, unexpected app exits and stale overlays.
+
+PHASE 10 — OFFLINE ONLY
+-----------------------
+- Remove Firebase Auth and unused Firebase SDKs.
+- Remove Google Drive OAuth, scopes, API calls, sign-in, cloud upload/download and cloud sync.
+- Remove INTERNET permission if no remaining feature genuinely needs it.
+- Bundle all fonts, icons, UI assets and required libraries locally.
+- No remote AI API, online image service, analytics or telemetry.
+- No login/account requirement.
+- Verify first install, cold start, scan, import, browse, search, view, play, favorite, playlist, rename/move/delete/restore, vault and settings in airplane mode.
+- Force-stop and relaunch while offline; all local data must remain.
+- Make no network requests during core use.
+- Optional AI: only on-device and opt-in. Possible additions include local OCR for screenshots/documents, on-device semantic search, smart album grouping or local image categorization. Bundle model or provide an explicit offline model install path; no hidden cloud calls. AI must not delay or break core gallery functions.
+
+PHASE 11 — PERFORMANCE, ACCESSIBILITY AND VISUAL QUALITY
+-------------------------------------------------------
+- Fast initial launch and progressive library scan.
+- Use paging/lazy grids and background I/O.
+- Use thumbnail cache with size/memory limits.
+- Never decode full-resolution images for grid thumbnails.
+- Avoid loading all videos/blobs into memory at once.
+- Stream hashing for duplicate detection.
+- Monitor storage and handle low-memory/low-storage states.
+- Support large font scale, TalkBack, proper content descriptions, contrast and touch targets.
+- Smooth transitions, consistent spacing, clear hierarchy, polished empty/loading/error states.
+- Avoid excessive gradients, clutter, redundant icons and hidden critical actions.
+- Respect edge-to-edge insets, status/navigation bars and Android gesture navigation.
+
+PHASE 12 — TESTING AND DELIVERY
+-------------------------------
+Before calling the project complete:
+- Add unit tests for repository/database/permissions/file operations and vault.
+- Add integration tests for scanner, playback service, trash/restore and SAF.
+- Add UI tests for core navigation and selection flows.
+- Test Android API 26+ where supported, with focused testing on Android 13, 14 and newer.
+- Test at least one low/mid-range device and one newer device.
+- Test large media library, very large video, unsupported/corrupt media, revoked permissions, low storage, force-stop, reboot and airplane mode.
+- Run build, lint, dependency/security checks and inspect final merged manifest.
+- Ensure release build has debuggable=false and correct backup/data-extraction rules. Exclude vault keys/content from backup.
+
+Provide at the end of each phase:
+1. What files changed.
+2. What was implemented.
+3. What existing features were preserved.
+4. What is still incomplete and why.
+5. Tests run and their results.
+6. Any manual device test still required.
+7. Risks or permission limitations.
+
+Do not report success for a feature based only on compilation or a visible UI. Demonstrate the real end-to-end behaviour.
+
+FINAL ACCEPTANCE CRITERIA
+-------------------------
+The app is accepted only when:
+- It automatically scans real Android device images/videos/audio with proper permissions.
+- It retains all important NovaMedia features and the useful DOOM additions.
+- File operations act on the actual files or are clearly labelled app-only.
+- Vault encrypts actual media bytes and protects keys.
+- Trash/restore operates correctly and transparently.
+- Audio works in background with native Media3 service and notification controls.
+- Navigation/back behaviour is predictable and tested.
+- It works fully offline after installation with no cloud requirement.
+- No mock/demo items appear unless the user explicitly enables a demo mode.
+- It performs smoothly with large real media libraries.
+- Release build is secure and production-configured.
+
+START NOW:
+First inspect the current complete project and return the Phase 0 audit and a staged implementation plan. Do not edit files until you have identified the existing architecture and the exact files responsible for each feature. Then implement Phase 1 and validate it before continuing. Preserve the current working project and do not make destructive bulk rewrites.

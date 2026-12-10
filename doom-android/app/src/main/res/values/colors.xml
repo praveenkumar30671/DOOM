@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="doom_shield_bg">#09090B</color>
+    <color name="doom_launch_white">#FFFFFF</color>
+</resources>

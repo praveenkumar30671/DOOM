@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dark metallic background plate inside adaptive safe zone -->
+    <path
+        android:fillColor="#09090B"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer Red Ring (r=38 centered at 54,54) -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M54,16 A38,38 0 1,0 54,92 A38,38 0 1,0 54,16 Z" />
+    <!-- White Ring (r=29) -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z" />
+    <!-- Inner Red Ring (r=20) -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M54,34 A20,20 0 1,0 54,74 A20,20 0 1,0 54,34 Z" />
+    <!-- Center Blue Circle (r=12) -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M54,42 A12,12 0 1,0 54,66 A12,12 0 1,0 54,42 Z" />
+    <!-- Centered 5-Point White Star -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,43.2 L56.8,49.8 L64.0,50.4 L58.5,55.1 L60.1,62.1 L54,58.4 L47.9,62.1 L49.5,55.1 L44.0,50.4 L51.2,49.8 Z" />
+</vector>

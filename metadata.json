@@ -1,0 +1,6 @@
+{
+  "name": "DOOM",
+  "description": "Offline-first mobile media gallery, Reels-style video player, audio equalizer, and protected vault.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,374 @@
+DOOM vs NOVAMEDIA — APK COMPARISON & TECHNICAL AUDIT
+===================================================
+
+Scope and evidence
+------------------
+Compared the two uploaded APKs:
+- Original: /mnt/data/app-debug.apk (NovaMedia)
+- New: /mnt/data/app-debug(2).apk (DOOM)
+
+This is a STATIC APK inspection. I inspected APK manifests, package/build metadata, DEX class/string inventories, Capacitor assets/plugin registry, and the bundled JavaScript implementation. I did not install/run either APK on a phone, execute UI flows, measure performance, or test real media files. Therefore runtime navigation, playback reliability, permission prompts, and device-specific behaviour remain unverified and are listed as test requirements rather than proven bugs.
+
+EXECUTIVE SUMMARY
+-----------------
+DOOM has a broader feature catalogue than NovaMedia, including document/code viewing, duplicate detection, Google Drive integration, bookmarks, storage overview, a 5-band Web Audio equalizer, app lock, media swipe modes, and a 30-day recently-deleted view.
+
+However, the most important regression is architectural: the original is a native Kotlin / Jetpack Compose / Room / MediaStore / AndroidX Media3 application. The new DOOM APK is a Capacitor WebView shell whose main application UI and logic are bundled in a React/JavaScript asset. Its Capacitor plugin registry is empty. The media import path relies on browser file inputs, directory-picker APIs, and IndexedDB rather than demonstrating a native Android MediaStore scanner and native media service.
+
+Therefore DOOM currently looks more feature-rich, but it does not demonstrate equivalent native Android gallery integration, actual filesystem operations, encrypted vault storage, or robust Android background playback. Do not treat UI controls or metadata flags as proof that the corresponding operation has been performed on the original phone file.
+
+1. APK IDENTITY AND MANIFEST COMPARISON
+---------------------------------------
+Original NovaMedia:
+- Package: com.novamedia.debug
+- Version: 1.0.0-debug (version code 1)
+- minSdk: 26; targetSdk: 33; compileSdk: 34
+- Native application class: com.novamedia.NovaMediaApp
+- Main activity: com.novamedia.MainActivity
+- UI indicators: Kotlin + Jetpack Compose
+- Database indicators: Room + DataStore
+- Media access: MediaStore and Storage Access Framework
+- Playback: AndroidX Media3 / ExoPlayer
+- Declares READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, WAKE_LOCK, READ_EXTERNAL_STORAGE (maxSdk 32), SET_WALLPAPER and ACCESS_NETWORK_STATE.
+- Declares NovaMediaService as a foreground media playback service using MediaSessionService.
+- Main activity has content VIEW intent filters for image/*, video/* and audio/*.
+- supportsPictureInPicture=true.
+- Debuggable=true and allowBackup=true (debug-build risks; not production-ready as uploaded).
+
+New DOOM:
+- Package: com.doom.media
+- Version: 1.0 (version code 1)
+- minSdk: 24; targetSdk: 36; compileSdk: 36
+- Main activity: com.doom.media.MainActivity
+- Capacitor config: appId com.doom.media, appName DOOM, webDir dist.
+- Main application logic/UI in assets/public/assets/index-D2pY4H49.js and CSS bundle.
+- Capacitor plugin registry: assets/capacitor.plugins.json is an empty array.
+- Cordova plugin registry contains no registered plugins.
+- Manifest declares android.permission.INTERNET.
+- Does not declare READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, POST_NOTIFICATIONS, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK or WAKE_LOCK.
+- No dedicated application media playback service is declared.
+- No Android image/video/audio content VIEW intent filters were found on MainActivity.
+- supportsPictureInPicture is not declared on MainActivity.
+- Debuggable=true and allowBackup=true (must be reviewed for release; original debug APK also has these flags).
+
+Implication: The new app is not currently shown to have the same native Android media access/service integration as the original. The INTERNET permission is also inconsistent with a strict offline-only requirement.
+
+2. ORIGINAL NOVAMEDIA — RECOVERED FEATURE BASELINE
+------------------------------------------------
+The original APK contains indicators for:
+- Home screen, media library, media thumbnails, media metadata and detailed media information.
+- MediaStoreScanner and MediaLibraryRepository for local media discovery and library management.
+- Images, videos, audio, folders, folder details and vertical media pager/navigation.
+- Search and search filters.
+- Favorites.
+- Playlists, playlist items, ordering and playlist management.
+- Playback positions and watch history.
+- Recently deleted/trash with restore, permanent deletion, expiry checking and purgeExpiredTrash.
+- Protected media vault with PIN-related functionality.
+- Excluded folders and SAF-selected folders.
+- Folder group ordering and sorting.
+- Native background media playback service (NovaMediaService / Media3).
+- Audio effects/equalizer, audio playback speed, audio repeat mode, shuffle, queue/playback control.
+- Sleep timer.
+- Headphone-disconnect behaviour.
+- Video auto-play next, aspect ratio, playback speed, playback orientation, immersive mode, picture-in-picture and background audio settings.
+- Resume behaviour, playback position saving, player scroll direction, vertical/horizontal player navigation.
+- Brightness and volume gestures, gesture sensitivity/conflict guard, player gesture hints.
+- Home sections such as continue watching, favorites, playlists, recent/recently played.
+- Startup page, theme/accent color, home layout, grid columns, thumbnail quality, album preview style, compact grid cards, filenames/video indicators and animations.
+- Auto-scan on media changes.
+
+Important limitation: The original APK's PIN/vault indicators do not themselves prove that its stored media bytes are encrypted. The new DOOM vault is clearly metadata-flag-based in the inspected JavaScript. The original vault should also be separately audited before claiming encryption.
+
+3. NEW DOOM — FEATURES IDENTIFIED IN BUNDLED JAVASCRIPT
+------------------------------------------------------
+Features or UI modules indicated by the new APK:
+- Local media library UI for images, videos and audio.
+- Document and code area: PDF, DOCX, DOC, TXT, MD, LOG, CSV, TSV and code files.
+- File import from device using HTML file input; folder input using webkitdirectory; directory import using showDirectoryPicker where supported.
+- IndexedDB stores including media_cache, media_blobs, playlists, bookmarks and settings.
+- Media blobs are stored in IndexedDB; metadata includes name, MIME type, media type, folder, relative path, size, duration, dimensions, dates, favorite/trash/vault flags and content hash.
+- Continue Watching / recent playback indicators.
+- Recently Deleted with a 30-day expiry calculation.
+- Favorites and playlists.
+- Media bookmarks (e.g. mark at playback timestamp).
+- App Lock and a separate PIN-related vault mechanism.
+- Protected Vault UI.
+- Duplicate file detection using SHA-256 content hashes.
+- 5-band Web Audio equalizer.
+- Sleep timer.
+- Playback speed controls and aspect ratio settings.
+- Vertical Reels and horizontal left/right media navigation modes.
+- Video long-press 2x speed.
+- Auto-play next.
+- Option to keep video audio playing while tab/screen is locked.
+- Hidden folders and custom folder group ordering.
+- Storage overview and cache clearing.
+- Media details including filename, MIME/type, resolution, size and path.
+- Document viewer and code viewer.
+- Google Drive connect/sign-in, browsing, importing/downloading to local library and uploading to Drive.
+- Firebase authentication SDK and Google Drive OAuth/API references.
+- Manual Add Test Files function that seeds synthetic sample items; test/demo content must not be confused with actual scanned device media.
+
+4. HIGH-PRIORITY FINDINGS / MISTAKES TO CORRECT
+----------------------------------------------
+
+P0 — No native Android gallery scanning demonstrated
+Evidence:
+- Original DEX contains com.novamedia.data.media.MediaStoreScanner and MediaLibraryRepository.
+- New manifest has no READ_MEDIA_* permissions.
+- New app JavaScript uses HTML file input, webkitdirectory and showDirectoryPicker.
+- New Capacitor plugin registry is empty; no app-specific MediaStore plugin was found.
+Impact:
+- Users appear to have to manually import files.
+- The library is not demonstrated to auto-populate from Camera, Screenshots, Downloads, WhatsApp or other device media folders.
+- New photos/videos may not appear automatically after capture/download.
+Required correction:
+- Implement a native MediaStore scanner via Kotlin/Capacitor plugin (or migrate to native Kotlin/Compose).
+- Request Android 13+ granular media permissions and handle Android 14+ selected-photo access correctly.
+- Support Android 8–12 legacy permission behaviour as appropriate.
+- Use SAF for user-selected folders and persist URI grants.
+- Add incremental refresh/ContentObserver and safe full rescan.
+- Do not request MANAGE_EXTERNAL_STORAGE unless a genuine policy-compliant need exists.
+
+P0 — Vault changes a flag; no media encryption shown
+Evidence:
+- Vault move maps selected records to isVaulted:true and writes metadata back to IndexedDB.
+- Imported media blobs remain in the media_blobs object store.
+- PIN hash uses SHA-256 over salt + PIN + a constant string.
+Impact:
+- PIN-gated UI is not file encryption.
+- Anyone with access to the app's data/IndexedDB or an exported copy may be able to recover the original blob depending on device protections.
+Required correction:
+- Implement real file-level encryption (e.g. AES-GCM with random per-file nonce/key management).
+- Protect encryption keys with Android Keystore; define secure PIN-to-key unlock design with rate limiting and lockout.
+- Encrypt files before they enter vault storage; remove/secure temporary plaintext copies.
+- Test app restart, force-stop, backup/restore, uninstall, failed PIN, lock timeout and file export.
+- Clearly distinguish a hidden folder from an encrypted vault.
+- Never label the vault “secure/encrypted” until verified.
+
+P0 — Recently Deleted only changes app metadata
+Evidence:
+- Trash operation sets isTrashed:true, trashedAtMs and expiresAtMs = current time + 30 days.
+- Permanent deletion removes the record and associated IndexedDB blob.
+Impact:
+- This operates on DOOM's imported copy; it does not prove the original Android gallery item is trashed.
+Required correction:
+- Implement actual Android media trash/delete flows with MediaStore user-consent APIs where available (e.g. createTrashRequest/createDeleteRequest) and SAF operations where supported.
+- Clearly handle permission/consent failures and revoked URI grants.
+- If using an app-private recycle bin, state that it is an app-managed copy and implement actual copy/move/restore semantics. Never claim the original was deleted if it was not.
+- Expire items safely; do not purge a file while a restore operation is in progress.
+
+P1 — Rename/move/hide operations may be virtual only
+Evidence:
+- Local rename updates the media record name and persists the record in IndexedDB.
+- Vault and trash update flags in the record.
+- No native filesystem plugin or MediaStore write implementation is registered.
+Impact:
+- Renaming or moving may alter only the app's displayed metadata/path, not the actual device file.
+- “Hide folder (.nomedia)” is not proven to create a real .nomedia file.
+Required correction:
+- Implement real filesystem/MediaStore/SAF operations with Android scoped-storage consent flows.
+- If only changing the app's view, label the operation “Hide from DOOM” or “Organize in DOOM”, not “Move/Rename on device”.
+- Create .nomedia only when the app has a valid writable folder URI and user consent; explain Android media scanner refresh behaviour.
+
+P1 — Background playback is not equivalent to native Media3 service
+Evidence:
+- New app uses HTML media, new Audio, Web Audio and navigator.mediaSession.
+- Manifest has no foreground media playback service, FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS or WAKE_LOCK.
+- Original app declares NovaMediaService / MediaSessionService and related permissions.
+Impact:
+- Background audio, screen-off playback, lock-screen transport controls, audio focus, Bluetooth/headset controls, interruption recovery and process-death recovery are not proven reliable.
+Required correction:
+- Implement AndroidX Media3 ExoPlayer + MediaSessionService foreground service.
+- Support notification controls, audio focus, becoming-noisy/headphone unplug, Bluetooth controls, queue, resume, repeat, shuffle and service recreation.
+- Keep Web Media Session as UI integration if useful, but do not use it as a replacement for native service.
+
+P1 — Internet and cloud features conflict with offline-only requirement
+Evidence:
+- Manifest declares INTERNET.
+- JavaScript includes Firebase authentication and Google Drive OAuth/API calls and UI.
+Impact:
+- App is not strictly offline-only and cloud features require network/authentication.
+Required correction:
+- Remove Firebase Auth/SDK if not needed, Google Drive OAuth scopes/API clients, sign-in, cloud upload/download, remote sync and all cloud UI.
+- Remove INTERNET permission and network dependencies from the final manifest if no online feature remains.
+- Ensure fonts/icons/assets/models are bundled locally.
+- Test full app in airplane mode after install and after app restart.
+
+P1 — Share action does not demonstrate actual file sharing
+Evidence:
+- Bulk selected-item share path invokes navigator.share with title and a text string of selected filenames.
+Impact:
+- It appears to share names rather than original image/video/audio file attachments.
+Required correction:
+- Use Android ACTION_SEND / ACTION_SEND_MULTIPLE with content:// URIs and temporary URI grants via FileProvider/MediaStore, or an equivalent native share plugin.
+- Test actual sharing to messaging, mail, Bluetooth/nearby share and file apps.
+
+P1 — WebView storage is not ideal as sole source of truth for large media
+Evidence:
+- media_blobs are stored in IndexedDB.
+- No navigator.storage.persist()/estimate() usage was found in the app bundle.
+- Files are imported and copied into IndexedDB.
+Impact:
+- Large videos duplicate storage; browser/WebView quota and eviction behaviour can vary; app storage can grow quickly.
+Required correction:
+- Keep original media in MediaStore/SAF and store URI + metadata in Room/native database.
+- Use app-private storage only for explicit copies, encrypted vault files and cache.
+- Add quota/storage monitoring, low-storage handling, cache policy and graceful recovery.
+- Cache thumbnails only; never delete originals when clearing cache.
+
+P2 — Android navigation/back-stack needs explicit design and testing
+Evidence:
+- The new UI is a React single-page app in a Capacitor WebView.
+- No dedicated native navigation plugin is registered; static APK analysis cannot prove hardware Back behaviour.
+Impact:
+- Modals, player, folder, search, selection mode, vault lock and bottom navigation may not unwind in the expected order.
+Required correction:
+- Implement a single explicit navigation/back-stack model shared with Android back events.
+- Back priority: close topmost dialog/sheet; exit selection/action mode; close viewer/player overlay or return to previous folder; preserve tab/search/scroll/queue; exit app only from root after confirmation/double-back policy.
+- Add predictive Back compatibility for modern Android.
+- Test all flows listed in section 7.
+
+P2 — Modern gallery completeness gaps to evaluate
+Not found or not clearly evidenced in the new bundle (must be verified in the running app):
+- Automatic camera roll and folder scanning.
+- Real MediaStore albums/folder grouping and date timeline.
+- Android 14 partial photo/video permission handling.
+- Live updates after camera capture, download, rename or delete.
+- Actual image/video/audio sharing of files.
+- Image slideshow, wallpaper setting, EXIF details, capture date, camera make/model and orientation metadata.
+- Reliable pinch zoom, double-tap zoom, pan and swipe paging in image viewer.
+- Image rotate/crop/edit workflow (rotate-related strings exist, but a complete editor is not proven).
+- Video subtitle selection, audio track selection, external subtitle support, PiP and robust fullscreen/rotation.
+- Native background playback and notification controls.
+- Headphone unplug/audio focus handling.
+- Startup page and many original NovaMedia customization settings.
+
+5. FEATURE PRESERVATION MATRIX
+-------------------------------
+Must preserve from NovaMedia:
+1. Home/library with image, video and audio categories.
+2. Automatic native media scanning and refresh.
+3. Albums/folders and folder details.
+4. Search and filters.
+5. Favorites.
+6. Playlists and ordered playlist items.
+7. Playback queue, resume positions and watch/listening history.
+8. Recently Deleted with restore/permanent delete/expiry.
+9. Protected Vault with actual encryption, not just hiding.
+10. Excluded/hidden folders and SAF folder support.
+11. Folder group ordering, folder sorting and media sorting.
+12. Audio player, background playback, equalizer, speed, repeat, shuffle, sleep timer and headphone behaviour.
+13. Video player, auto-next, speed, aspect ratio, orientation, immersive mode, PiP, background audio option and gesture controls.
+14. Image viewer, vertical/horizontal paging, thumbnails and metadata.
+15. Startup page, theme/accent, grid columns/layout, thumbnail quality, album preview style, compact cards, filename/video indicators, animations and home-section visibility.
+16. Gesture sensitivity/conflict protection and gesture hints.
+17. External Android VIEW/SHARE intents for image/video/audio.
+
+Keep useful DOOM additions, provided they work correctly and offline:
+- Documents and code viewer.
+- Duplicate detection.
+- Bookmarks.
+- Storage overview.
+- 5-band EQ UI/presets.
+- App lock.
+- Media Reels / horizontal swipe modes.
+- Continue Watching.
+- 30-day trash workflow.
+- Hidden folders and custom folder ordering.
+
+Remove cloud-only additions for offline release:
+- Google Drive connection/sign-in.
+- Firebase authentication and cloud integration.
+- Cloud upload/download/sync UI and network requests.
+
+6. RECOMMENDED TARGET ARCHITECTURE
+---------------------------------
+Preferred approach: retain DOOM's visual design and extra product features, but add a proper native Android media foundation.
+
+Option A (recommended if retaining React/Capacitor):
+- React/Capacitor remains the presentation layer.
+- Build and register custom Kotlin Capacitor plugins for MediaStore scanning, SAF, media file operations, Android share intents, playback service, PiP and permissions.
+- Use Room (or another robust native database) as the source of truth for media metadata, folders, favorites, playlists, trash, playback state and settings.
+- Use MediaStore content URIs / persisted SAF URIs for original media; do not import every full file into IndexedDB by default.
+- Use AndroidX Media3 ExoPlayer + MediaSessionService for audio/video playback.
+- Use Android Keystore-backed encryption for vault files.
+- IndexedDB may be used for small web UI state/cache only, not as the only library/media storage layer.
+
+Option B: migrate to native Kotlin + Jetpack Compose if AI Studio can reliably generate and maintain a complete native Android project. This aligns most closely with original NovaMedia and reduces browser/WebView API limitations.
+
+Do not create fake plugin calls or claim native features are complete until the Kotlin implementation is present, registered, permission-tested and exercised on a device.
+
+7. REQUIRED NAVIGATION AND UX TEST CASES
+----------------------------------------
+1. Home -> album/folder -> image -> details sheet -> Back closes sheet -> Back returns to same folder and scroll position -> Back returns home.
+2. Home -> video -> play/pause/seek -> Back/minimize -> mini-player remains accessible -> reopen -> state/position/queue preserved.
+3. Home -> audio -> playlist/queue -> next/previous -> background -> lock screen -> notification controls -> headphone unplug -> resume correctly.
+4. Search -> type query -> open result -> Back restores exact query, filter, sort and scroll.
+5. Multi-select -> favorite/share/move/trash/playlist -> Back closes action mode without unexpectedly exiting the screen.
+6. Trash -> preview -> restore -> return to same trash list and correct count; permanent delete asks confirmation and operates on the correct original/app-managed file.
+7. Vault -> PIN unlock -> open media -> lock -> app background/force-stop/relaunch -> vault remains locked and encrypted files remain inaccessible without key.
+8. Settings -> nested setting -> Back returns one level at a time; settings persist after process death.
+9. Bottom navigation -> switch tabs -> return to previous tab preserving each tab's state where expected.
+10. External Android share/open intent -> app opens correct media -> Back returns to calling app.
+11. Permission denied/partially granted/revoked -> show clear explanation, no crash, no false empty-library state.
+12. Airplane mode -> cold launch -> scan/browse/play/manage local media -> restart app -> all offline features still work.
+13. Rotate device / split-screen / keyboard open -> layout remains correct and playback state is preserved.
+14. Android system Back and predictive Back -> correct topmost UI closes first; app exits only at root.
+
+8. MODERN GALLERY CORE FEATURE REQUIREMENTS
+-------------------------------------------
+- Fast first launch and progressive scanning; never block UI while scanning.
+- Timeline grouped by day/month/year, newest-first and configurable sort.
+- Albums/folders from actual device media, with counts and cover thumbnails.
+- Camera, Screenshots, Downloads, screen recordings and messaging app folders when accessible.
+- Image grid with adaptive columns, smooth scrolling, thumbnail caching and selection mode.
+- Image viewer with pinch/double-tap zoom, pan, swipe next/previous, rotate, details, slideshow and share.
+- Video viewer with seek, speed, aspect ratio, rotation, subtitles/audio tracks where supported, PiP and next/previous.
+- Audio library with artist/album/track metadata, album art, queue, playlists, repeat/shuffle, equalizer, sleep timer and background service.
+- Favorites, recently viewed/played, continue watching and history.
+- Search across file name, folder, artist, album and supported document/code metadata.
+- Sorting by name, date taken/modified, size, duration and type; filters by image/video/audio/folder/favorite.
+- Batch select, share, copy, move, rename, hide, trash and restore with truthful native-operation semantics.
+- Duplicate detection by streaming content hash; never auto-delete duplicates.
+- Storage usage by media type and cache size; clearing cache must not delete originals.
+- Permission education and handling for Android 8 through current Android releases, including Android 13+ granular permissions and Android 14+ selected media access.
+- Accessibility: touch targets, TalkBack labels, contrast, font scaling, keyboard navigation and reduced motion.
+- No unnecessary account, sign-in, cloud or internet dependency.
+
+9. OFFLINE / PRIVACY ACCEPTANCE CRITERIA
+---------------------------------------
+- No Google Drive, Firebase Auth, cloud sync, telemetry, remote AI API, remote image/font loading or online-only feature in offline build.
+- Remove INTERNET permission if no feature requires it.
+- Bundle all app UI assets and required libraries locally.
+- First launch, scan, browse, search, view, play, edit metadata, favorite, playlist, trash/restore, vault and settings must work in airplane mode.
+- App remains usable after force-stop and restart without network.
+- No network request is made during core gallery operation.
+- Explain that OS permission prompts and file pickers are Android system components, not internet requirements.
+- Do not delete original files during cache cleanup.
+- Do not claim encryption, trash, rename, move, share or system gallery integration unless the native operation is actually implemented and tested.
+
+10. RELEASE READINESS
+---------------------
+Both inspected APKs are debug builds with debuggable=true and allowBackup=true. For production:
+- Build a signed release APK/AAB with debuggable=false.
+- Review backup/data-extraction rules; exclude vault keys and private vault contents.
+- Verify target SDK and all permission flows.
+- Verify exported components and intent filters.
+- Run static analysis, dependency review and security tests.
+- Test on physical Android devices across API levels and manufacturers.
+- Test large libraries, large videos, low storage, revoked permissions, corrupted files and process death.
+
+11. WHAT STATIC APK ANALYSIS CANNOT CONFIRM
+------------------------------------------
+- Whether every button works at runtime.
+- Actual Android back behaviour and all navigation edge cases.
+- Real-device playback reliability, battery usage or memory leaks.
+- Whether file imports fail on particular WebView versions.
+- Actual image formats supported by installed decoders.
+- Whether every UI label corresponds to a completed implementation.
+- Whether the old NovaMedia vault encrypts file bytes.
+
+Final verdict:
+DOOM should not simply be expanded with more screens. First restore the core native Android media foundation: real device scanning, correct media/file operations, native playback service, proper sharing, secure encrypted vault, reliable navigation and fully offline operation. Then preserve DOOM's extra document/code/duplicate/bookmark/storage features as additions. The goal is not to make DOOM look like NovaMedia; it is to make DOOM function as a complete, dependable Android gallery and media player while preserving the best features of both projects.
